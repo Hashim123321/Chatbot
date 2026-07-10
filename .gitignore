@@ -6,3 +6,5 @@ node_modules/
 
 # Chat data
 Backend/data/conversations/*.json
+
+.vscode/
