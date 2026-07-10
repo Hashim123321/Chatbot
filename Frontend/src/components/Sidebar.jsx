@@ -1,90 +1,155 @@
-import React from 'react';
-import './Sidebar.css';
+import React, { useState } from 'react';
+import { Plus, MessageSquare, Trash2, Edit2, Check, X, PanelLeftClose, LogOut, User as UserIcon } from 'lucide-react';
 
-function groupConversations(conversations) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
-  const weekAgo = new Date(today); weekAgo.setDate(weekAgo.getDate() - 7);
-  
-  const groups = { 'Today': [], 'Yesterday': [], 'Previous 7 Days': [], 'Older': [] };
-  conversations.forEach(conv => {
-    const date = new Date(conv.updatedAt);
-    if (date >= today) groups['Today'].push(conv);
-    else if (date >= yesterday) groups['Yesterday'].push(conv);
-    else if (date >= weekAgo) groups['Previous 7 Days'].push(conv);
-    else groups['Older'].push(conv);
-  });
-  return groups;
-}
-
-export default function Sidebar({
-  conversations,
-  activeConversationId,
-  onSelectConversation,
-  onNewChat,
-  onDeleteConversation,
+export default function Sidebar({ 
+  conversations, 
+  activeConversationId, 
+  onSelectConversation, 
+  onNewChat, 
+  onDeleteConversation, 
   onRenameConversation,
   isOpen,
-  onToggle
+  onToggle,
+  user,
+  onLogout
 }) {
-  const grouped = groupConversations(conversations);
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+
+  const handleEditClick = (id, currentTitle) => {
+    setEditingId(id);
+    setEditTitle(currentTitle);
+  };
+
+  const handleEditSave = (id) => {
+    if (editTitle.trim()) {
+      onRenameConversation(id, editTitle.trim());
+    }
+    setEditingId(null);
+  };
+
+  const handleEditCancel = () => {
+    setEditingId(null);
+  };
 
   return (
-    <>
-      {/* Mobile overlay */}
-      {isOpen && <div className="sidebar-overlay" onClick={onToggle}></div>}
-      
-      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
-        <div className="sidebar-header">
-          <button className="new-chat-btn" onClick={onNewChat}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            New Chat
-          </button>
-          <button className="close-btn" onClick={onToggle}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
+    <div 
+      className={`fixed md:relative z-20 h-full flex flex-col bg-[#09090b] border-r border-gray-800 transition-all duration-300 ease-in-out ${
+        isOpen ? 'w-64 translate-x-0' : 'w-0 -translate-x-full overflow-hidden border-r-0'
+      }`}
+    >
+      <div className="p-3 flex items-center justify-between">
+        <button 
+          onClick={onNewChat}
+          className="flex-1 flex items-center gap-2 px-3 py-2 bg-[#1a1a1a] hover:bg-[#27272a] text-white rounded-lg transition-colors border border-gray-800"
+        >
+          <Plus className="w-4 h-4" />
+          <span className="font-medium text-sm">New Chat</span>
+        </button>
+        <button 
+          onClick={onToggle}
+          className="ml-2 p-2 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800 transition-colors hidden md:block"
+          title="Close sidebar"
+        >
+          <PanelLeftClose className="w-5 h-5" />
+        </button>
+      </div>
 
-        <div className="conversations-list">
-          {Object.entries(grouped).map(([group, convs]) => (
-            convs.length > 0 && (
-              <div key={group} className="conversation-group">
-                <div className="group-label">{group}</div>
-                {convs.map(conv => (
-                  <div
-                    key={conv.id}
-                    className={`conversation-item ${conv.id === activeConversationId ? 'active' : ''}`}
-                    onClick={() => onSelectConversation(conv.id)}
-                  >
-                    <span className="conv-title">{conv.title || 'New Chat'}</span>
-                    <button 
-                      className="delete-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteConversation(conv.id);
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-2 scrollbar-thin scrollbar-thumb-gray-800">
+        <div className="space-y-1">
+          {conversations.length === 0 ? (
+            <div className="text-gray-500 text-sm p-3 text-center">No chats yet</div>
+          ) : (
+            conversations.map(conv => (
+              <div 
+                key={conv._id} 
+                className={`group relative flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
+                  activeConversationId === conv._id ? 'bg-[#27272a] text-white' : 'text-gray-400 hover:bg-[#1a1a1a] hover:text-gray-200'
+                }`}
+                onClick={() => {
+                  if (editingId !== conv._id) {
+                    onSelectConversation(conv._id);
+                  }
+                }}
+              >
+                <MessageSquare className="w-4 h-4 shrink-0" />
+                
+                {editingId === conv._id ? (
+                  <div className="flex-1 flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                    <input 
+                      type="text" 
+                      className="flex-1 bg-black text-white px-2 py-1 rounded border border-blue-500 outline-none text-sm w-full"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleEditSave(conv._id);
+                        if (e.key === 'Escape') handleEditCancel();
                       }}
-                      title="Delete chat"
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="3 6 5 6 21 6"></polyline>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                      </svg>
+                      autoFocus
+                    />
+                    <button onClick={() => handleEditSave(conv._id)} className="p-1 hover:text-green-400 text-gray-400">
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button onClick={handleEditCancel} className="p-1 hover:text-red-400 text-gray-400">
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
-                ))}
+                ) : (
+                  <>
+                    <span className="flex-1 truncate text-sm select-none">{conv.title}</span>
+                    
+                    {activeConversationId === conv._id && (
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button 
+                          className="p-1 text-gray-400 hover:text-white transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditClick(conv._id, conv.title);
+                          }}
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button 
+                          className="p-1 text-gray-400 hover:text-red-400 transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteConversation(conv._id);
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
-            )
-          ))}
+            ))
+          )}
         </div>
+      </div>
 
-      </aside>
-    </>
+      {user && (
+        <div className="p-4 border-t border-gray-800 bg-[#09090b]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shrink-0">
+                <UserIcon className="w-4 h-4 text-white" />
+              </div>
+              <div className="flex flex-col truncate">
+                <span className="text-sm font-medium text-white truncate">{user.name}</span>
+                <span className="text-xs text-gray-500 truncate">{user.email}</span>
+              </div>
+            </div>
+            <button 
+              onClick={onLogout}
+              className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors shrink-0"
+              title="Logout"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
